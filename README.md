@@ -23,3 +23,10 @@ GET  /chat/{id}   → historial de ese hilo
 Está en [`finance-agent/`](finance-agent/), con el detalle de las decisiones de
 diseño —memoria como interfaz, locks por conversación, recorte de historial por
 tokens, qué pasa cuando una herramienta falla— en su propio README.
+
+## WhatsApp Bolt Bot
+
+Chatbot de WhatsApp (Twilio + FastAPI) que califica candidatos a conductor,
+verifica DNI y carnet con IA (Gemini) y agenda la formación por Meet. La IA
+sólo extrae datos; las reglas de aprobación corren en código. Está en
+[`whatsapp-bolt-bot/`](whatsapp-bolt-bot/).

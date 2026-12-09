@@ -1,0 +1,5 @@
+fastapi==0.141.1
+uvicorn==0.52.4
+httpx==0.29.0
+# Zonas horarias (Europe/Madrid) en imágenes slim sin tzdata del sistema.
+tzdata==2026.6
