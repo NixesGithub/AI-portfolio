@@ -12,8 +12,10 @@ las cuentas de fechas no dependen de la aritmética del modelo.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -23,6 +25,8 @@ from typing import Protocol
 import httpx
 
 from .config import Settings
+
+log = logging.getLogger(__name__)
 
 APROBADO = "APROBADO"
 RECHAZADO = "RECHAZADO"
@@ -150,30 +154,39 @@ class GeminiExtractor:
                 "responseSchema": RESPONSE_SCHEMA,
             },
         }
-        url = self.URL.format(model=self._cfg.gemini_model)
+        # La capa gratuita devuelve 429/503 seguido: se prueba cada modelo de la
+        # lista en orden, y una segunda vuelta tras una pausa corta.
+        models = [m.strip() for m in self._cfg.gemini_model.split(",") if m.strip()]
         last: Exception | None = None
-        for _ in range(2):  # un reintento ante 429/5xx/timeout
-            try:
-                r = await self._client.post(
-                    url,
-                    json=body,
-                    headers={"x-goog-api-key": self._cfg.gemini_api_key},
-                    timeout=60,
-                )
-                if r.status_code == 429 or r.status_code >= 500:
-                    last = ExtractionError(f"Gemini HTTP {r.status_code}")
+        for attempt in range(2):
+            if attempt:
+                await asyncio.sleep(3)
+            for model in models:
+                try:
+                    r = await self._client.post(
+                        self.URL.format(model=model),
+                        json=body,
+                        headers={"x-goog-api-key": self._cfg.gemini_api_key},
+                        timeout=60,
+                    )
+                except httpx.HTTPError as exc:
+                    last = exc
+                    continue
+                if r.status_code in (404, 429) or r.status_code >= 500:
+                    last = ExtractionError(f"{model}: HTTP {r.status_code}")
+                    log.warning("Gemini %s respondió %s", model, r.status_code)
                     continue
                 if r.status_code != 200:
                     raise ExtractionError(f"Gemini HTTP {r.status_code}: {r.text[:300]}")
-                text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                data = json.loads(text)
+                try:
+                    parts = r.json()["candidates"][0]["content"]["parts"]
+                    text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+                    data = json.loads(text)
+                except (KeyError, IndexError, TypeError, ValueError) as exc:
+                    raise ExtractionError(f"respuesta inesperada de Gemini: {exc}") from exc
                 if not isinstance(data, dict):
                     raise ExtractionError("respuesta no es un objeto")
                 return data
-            except httpx.HTTPError as exc:
-                last = exc
-            except (KeyError, IndexError, TypeError, ValueError) as exc:
-                raise ExtractionError(f"respuesta inesperada de Gemini: {exc}") from exc
         raise ExtractionError(str(last))
 
 

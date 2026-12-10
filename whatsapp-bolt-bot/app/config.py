@@ -37,7 +37,7 @@ class Settings:
 
     # --- IA (verificación de documentos) ---
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-flash-latest"
+    gemini_model: str = "gemini-flash-latest,gemini-flash-lite-latest"
 
     # --- Requisitos del funnel ---
     min_years_license: int = 2
@@ -81,7 +81,7 @@ class Settings:
             public_base_url=e("PUBLIC_BASE_URL", "").rstrip("/"),
             validate_twilio_signature=_bool("TWILIO_VALIDATE_SIGNATURE", True),
             gemini_api_key=e("GEMINI_API_KEY", ""),
-            gemini_model=e("GEMINI_MODEL", "gemini-flash-latest"),
+            gemini_model=e("GEMINI_MODEL", "gemini-flash-latest,gemini-flash-lite-latest"),
             min_years_license=_int("MIN_YEARS_LICENSE", 2),
             min_points=_int("MIN_POINTS", 8),
             require_points_certificate=_bool("REQUIRE_POINTS_CERTIFICATE", False),
